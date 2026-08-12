@@ -12,11 +12,8 @@ suppressPackageStartupMessages({
   library(patchwork)
 })
 
-# ---------------- Paths ----------------
-# Set SYRIA_DATA_ROOT in ~/.Renviron (see .Renviron.example);
-# defaults to ~/Downloads to reproduce the original layout.
-DATA_ROOT <- Sys.getenv("SYRIA_DATA_ROOT", unset = path.expand("~/Downloads"))
-syria_dir <- file.path(DATA_ROOT, "Syria")
+# ---------------- Paths (EDIT IF DATA MOVED) ----------------
+syria_dir <- "/Users/priyanka/Downloads/Syria"
 join_dir  <- file.path(syria_dir, "joined_admin_panels")
 
 monthly_panel_csv <- file.path(join_dir, "syria_district_joined_monthly_panel.csv")
@@ -171,9 +168,9 @@ theme_pub <- function(base_size = 9, show_legend = FALSE) {
 
 save_plot <- function(p, name, width = 12, height = 8) {
   ggsave(file.path(fig_dir, paste0(name, ".png")), p,
-         width = width, height = height, dpi = 300)
+         width = width, height = height, dpi = 300, bg = "white")
   ggsave(file.path(fig_dir, paste0(name, ".pdf")), p,
-         width = width, height = height)
+         width = width, height = height, bg = "white")
 }
 
 # z-score within a series: mean/SD computed over the full series

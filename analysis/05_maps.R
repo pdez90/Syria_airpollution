@@ -18,6 +18,7 @@ if (!exists("fig_dir")) source("00_config.R")
 suppressPackageStartupMessages({
   library(sf)
   library(ggrepel)
+  library(ggspatial)   # scale bar + north arrow
 })
 
 acute_panel <- readRDS(file.path(panel_dir, "acute_panel.rds"))
@@ -212,28 +213,82 @@ ev_coords[n_here > 1, `:=`(
   Y = Y + 0.12 * sin(2 * pi * idx / n_here)
 )]
 
+# Governorate (admin-1) boundaries + labels for overlay
+gov_shp <- file.path(syria_dir, "Syria_shp.shp", "syr_admin1.shp")
+gov_sf <- if (file.exists(gov_shp)) st_read(gov_shp, quiet = TRUE) else NULL
+if (is.null(gov_sf)) warning("Governorate shapefile not found: ", gov_shp,
+                             " — event map will show districts only.")
+gov_labs <- NULL
+if (!is.null(gov_sf)) {
+  gname <- names(gov_sf)[str_detect(names(gov_sf),
+             regex("admin1name|admin1|name_en|name", ignore_case = TRUE))][1]
+  if (!is.na(gname)) {
+    gov_labs <- cbind(
+      data.table(gov_name = toupper(as.character(gov_sf[[gname]]))),
+      st_coordinates(st_centroid(st_geometry(gov_sf)))
+    )
+  }
+}
+
+# Nudge event labels outward (away from the map interior) so they
+# clear governorate boundaries and names; leaders connect back.
+bb <- st_bbox(district_sf)
+cx <- mean(c(bb["xmin"], bb["xmax"]))
+cy <- mean(c(bb["ymin"], bb["ymax"]))
+ev_coords[, nudge_x := 0.55 * sign(X - cx) + 0.18 * (X - cx)]
+ev_coords[, nudge_y := 0.45 * sign(Y - cy) + 0.15 * (Y - cy)]
+
+set.seed(42)  # reproducible label placement
 p_loc <- ggplot() +
-  geom_sf(data = district_sf, fill = "grey95", color = "white", linewidth = 0.08) +
+  geom_sf(data = district_sf, fill = "grey96", color = "black", linewidth = 0.12) +
+  { if (!is.null(gov_sf))
+      geom_sf(data = gov_sf, fill = NA, color = "#c96a5a",
+              linewidth = 0.35, alpha = 0.8) } +
+  { if (!is.null(gov_labs))
+      geom_text(data = gov_labs, aes(X, Y, label = gov_name),
+                size = 2.4, color = "grey35", fontface = "italic",
+                alpha = 0.9) } +
   geom_point(
     data = ev_coords,
     aes(X, Y, color = event_type, shape = analysis_type),
-    size = 3, alpha = 0.95
+    size = 3.2, alpha = 0.95
   ) +
   scale_shape_manual(values = c(acute = 17, long = 16),
                      labels = c(acute = "Acute event", long = "Long-duration process"),
                      name = NULL) +
   scale_color_manual(values = event_cols, name = NULL) +
-  geom_text_repel(
+  geom_label_repel(
     data = ev_coords,
-    aes(X, Y, label = str_wrap(event_name, 24), color = event_type),
-    size = 2.6, lineheight = 0.9, show.legend = FALSE,
-    max.overlaps = 20, box.padding = 0.4, min.segment.length = 0
+    aes(X, Y, label = str_wrap(event_name, 22)),
+    color = "black", fill = scales::alpha("white", 0.85),
+    label.size = 0.15, label.padding = 0.18,
+    size = 2.8, lineheight = 0.95, show.legend = FALSE,
+    max.overlaps = 30, box.padding = 0.6, point.padding = 0.4,
+    nudge_x = ev_coords$nudge_x, nudge_y = ev_coords$nudge_y,
+    force = 2, force_pull = 0.3,
+    min.segment.length = 0, segment.size = 0.35, segment.color = "grey30"
   ) +
+  coord_sf(xlim = c(bb["xmin"] - 1.6, bb["xmax"] + 1.6),
+           ylim = c(bb["ymin"] - 0.8, bb["ymax"] + 0.8),
+           expand = FALSE, clip = "off") +
+  annotation_scale(location = "bl", width_hint = 0.22,
+                   style = "bar", text_cex = 0.7) +
+  annotation_north_arrow(location = "bl",
+                         pad_y = unit(0.35, "in"),
+                         height = unit(0.45, "in"), width = unit(0.35, "in"),
+                         style = north_arrow_fancy_orienteering) +
   labs(
     title = "Case-study event and process locations",
-    subtitle = "All twelve case studies; triangles mark acute events, circles long-duration processes. Colors give the hypothesized emission pathway."
+    subtitle = "All twelve case studies; triangles mark acute events, circles long-duration processes. Colors give the hypothesized emission pathway.",
+    x = NULL, y = NULL
   ) +
-  map_theme
+  map_theme +
+  theme(  # restore lat/lon graticule + axis labels on this map only
+    axis.text = element_text(size = 7, color = "grey40"),
+    axis.ticks = element_line(color = "grey70", linewidth = 0.25),
+    axis.ticks.length = unit(2, "pt"),
+    panel.grid.major = element_line(color = "grey88", linewidth = 0.2)
+  )
 
 save_plot(p_loc, "map_event_locations_final12", width = 10, height = 9)
 
