@@ -1,0 +1,31 @@
+# Credentials & local config — never commit
+.Renviron
+.Renviron.local
+*.json
+!renv.lock
+
+# Data (large; not distributed via git — see README for sources)
+data/
+*.rds
+*.nc
+*.tif
+*.tiff
+*.shp
+*.shx
+*.dbf
+*.prj
+*.csv
+!analysis/*.csv
+
+# Outputs
+figures/
+tables/
+outputs/
+analysis_rerun/
+
+# R junk
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+.DS_Store
