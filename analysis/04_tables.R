@@ -23,7 +23,8 @@ table_s1 <- events[, .(
   District = district,
   Start = format(event_start, "%Y-%m"),
   End = format(event_end, "%Y-%m"),
-  `Focal date` = format(focal_date, "%Y-%m-%d")
+  `Focal date` = fifelse(analysis_type == "acute",
+                         format(focal_date, "%Y-%m-%d"), "—")
 )]
 fwrite(table_s1, file.path(tab_dir, "Table_S1_event_definitions.csv"))
 
@@ -33,14 +34,17 @@ fmt_cell <- function(m, a) sprintf("%.1f (%+.1f)", m, a)
 acute_t <- acute_panel[, .(
   mean_pm25 = mean(pm25, na.rm = TRUE),
   mean_anom = mean(pm25_anomaly, na.rm = TRUE)
-), by = .(event_type, event_name, district, period = event_period)]
+), by = .(event_type, event_name, district,
+          period = fcase(event_period == "Before", "Before",
+                         event_period == "Event month", "During",
+                         event_period == "After", "After"))]
 
 long_t <- long_panel[, .(
   mean_pm25 = mean(pm25, na.rm = TRUE),
   mean_anom = mean(pm25_anomaly, na.rm = TRUE)
 ), by = .(event_type, event_name, district,
           period = fcase(process_period == "Before process", "Before",
-                         process_period == "Process window", "Event month",
+                         process_period == "Process window", "During",
                          process_period == "After process", "After"))]
 
 t1 <- rbind(acute_t, long_t)
@@ -48,8 +52,8 @@ t1[, cell := fmt_cell(mean_pm25, mean_anom)]
 table_1 <- dcast(t1, event_type + event_name + district ~ period,
                  value.var = "cell")
 setnames(table_1,
-         c("event_type", "event_name", "district", "Before", "Event month", "After"),
-         c("Pathway", "Case study", "District", "Before", "During", "After"),
+         c("event_type", "event_name", "district"),
+         c("Pathway", "Case study", "District"),
          skip_absent = TRUE)
 setcolorder(table_1,
             intersect(c("Pathway", "Case study", "District",

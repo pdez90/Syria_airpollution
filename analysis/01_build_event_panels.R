@@ -83,8 +83,9 @@ if (file.exists(fire_rds)) {
     c("fire_count_all", "frp_sum_all", "fire_count_highconf", "frp_sum_highconf"),
     names(fire_raw)
   )
+  sensor_regex <- if (FIRE_SENSORS == "modis") "MODIS" else "MODIS|VIIRS"
   fire <- fire_raw[
-    admin_level == "district" & str_detect(dataset, "MODIS|VIIRS"),
+    admin_level == "district" & str_detect(dataset, sensor_regex),
     lapply(.SD, function(x) sum(as.numeric(x), na.rm = TRUE)),
     by = .(district = as.character(zone_id), month_date),
     .SDcols = fire_cols
@@ -101,8 +102,10 @@ monthly <- Reduce(
   list(pm, support, fire)
 )
 
-# Baniyas: open-ended window -> last available month
-events[is.na(event_end), event_end := max(monthly$month_date, na.rm = TRUE)]
+# Conceptual process end (event_end, reported in Table S1) vs the
+# end usable for analysis: min(event_end, last available month).
+# event_end itself is never mutated.
+events[, analysis_end := pmin(event_end, max(monthly$month_date, na.rm = TRUE))]
 
 # ---------------- Acute panel (focal month +/- 3) ----------------
 acute_events <- events[analysis_type == "acute"]
@@ -139,19 +142,19 @@ long_panel <- rbindlist(lapply(seq_len(nrow(long_events)), function(i) {
   d <- copy(monthly[
     district == ev$district &
       month_date >= ev$event_start %m-% months(12) &
-      month_date <= ev$event_end %m+% months(12)
+      month_date <= ev$analysis_end %m+% months(12)
   ])
   if (nrow(d) == 0) return(NULL)
   d[, `:=`(
     event_id = ev$event_id, event_type = ev$event_type,
     event_name = ev$event_name,
-    event_start = ev$event_start, event_end = ev$event_end,
+    event_start = ev$event_start, event_end = ev$analysis_end,
     event_label = paste0(ev$event_name, "\n", ev$district, ", ",
                          format(ev$event_start, "%Y-%m"), " to ",
                          format(ev$event_end, "%Y-%m")),
     process_period = fifelse(
       month_date < ev$event_start, "Before process",
-      fifelse(month_date > ev$event_end, "After process", "Process window"))
+      fifelse(month_date > ev$analysis_end, "After process", "Process window"))
   )]
   d
 }), use.names = TRUE, fill = TRUE)

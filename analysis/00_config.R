@@ -30,12 +30,13 @@ panel_dir <- file.path(out_dir, "panels")
 for (d in c(fig_dir, tab_dir, panel_dir)) dir.create(d, recursive = TRUE, showWarnings = FALSE)
 
 # ---------------- Event definitions (Table S1) ----------------
-# NOTE (audit flags — verify before final run):
-#  * Baniyas focal_date is 2019-11-01 in the Rmd, but the narrative
-#    says the power unit was rehabilitated November 2025. If that is
-#    the intended focal event, change to "2025-11-01".
-#  * Tel Adas focal_date (2024-01-14) lies outside its process
-#    window (2011-01 to 2019-01). Confirm intended.
+# event_end is the CONCEPTUAL process end as stated in the
+# manuscript (Baniyas runs through 2025-12). Where pollutant data
+# end earlier, 01_build_event_panels.R computes analysis_end =
+# min(event_end, last available month) and uses that for
+# windowing, so Table S1 always reports the conceptual dates.
+# focal_date applies to ACUTE events only; long-duration
+# processes have no analytically meaningful focal date (NA).
 events <- data.table(
   event_type = c(
     "Fire", "Fire",
@@ -82,16 +83,16 @@ events <- data.table(
   event_end = as.Date(c(
     "2019-06-01", "2012-12-01",
     "2014-06-01", "2014-03-01",
-    "2019-01-01", "2018-01-01", NA, "2020-01-01",
+    "2019-01-01", "2018-01-01", "2025-12-01", "2020-01-01",
     "2021-01-01", "2015-01-01",
     "2020-01-01", "2014-01-01"
   )),
   focal_date = as.Date(c(
     "2019-05-24", "2012-11-16",
-    "2013-07-01", "2014-02-07",
-    "2024-01-14", "2017-09-01", "2019-11-01", "2019-12-01",
-    "2019-07-22", "2014-01-01",
-    "2019-01-01", "2011-12-01"
+    NA, "2014-02-07",
+    NA, NA, NA, NA,
+    NA, NA,
+    NA, NA
   ))
 )
 
@@ -100,6 +101,30 @@ events[, event_id := str_replace_all(tolower(event_name), "[^a-z0-9]+", "_")]
 pathway_levels <- c("Fire", "Transportation", "Oil / energy",
                     "Household energy", "Industrial activity")
 events[, event_type := factor(event_type, levels = pathway_levels)]
+
+# ---------------- Conflict phases (manuscript Figure 1) ----------------
+phase_defs <- data.table(
+  conflict_phase = c(
+    "Pre-conflict",
+    "Early conflict",
+    "Fragmentation / ISIS expansion",
+    "Reconsolidation / late conflict",
+    "Post-2020 conflict period"
+  ),
+  phase_start = as.Date(c("2000-01-01", "2011-03-01", "2014-01-01",
+                          "2017-01-01", "2020-01-01")),
+  phase_end   = as.Date(c("2011-02-28", "2013-12-31", "2016-12-31",
+                          "2019-12-31", "2024-12-31"))
+)
+
+# ---------------- Fire aggregation ----------------
+# "all"   = sum detections/FRP across MODIS Terra, Aqua, AND VIIRS
+#           (multi-sensor detection index, as used in the paper;
+#           note VIIRS begins 2012, adding a sensor-availability
+#           step within long windows)
+# "modis" = MODIS Terra + Aqua only (consistent availability from
+#           2002; use for sensitivity checks)
+FIRE_SENSORS <- "all"
 
 # Panel letters for the paper's Figure 3 / S5 (long processes only)
 pathway_panels <- c(

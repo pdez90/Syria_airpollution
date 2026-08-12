@@ -1,9 +1,11 @@
 # ============================================================
-# 05_maps.R — event maps from the FINAL 12-event definitions
+# 05_maps.R — maps from the FINAL 12-event definitions
 #
+#  Figure 1:  district-level PM2.5 change by conflict phase
+#             (manuscript main figure)
 #  Figure S6: event-month PM2.5 anomalies, acute events
 #  Figure S7: process-window mean PM2.5 anomalies, long events
-#  Figure 1 (event panel): all 12 event locations by pathway
+#  Event-locations map: all 12 case studies by pathway
 #
 # Replaces the older maps built from the superseded 14-event
 # list. Requires: sf, ggrepel (plus config packages).
@@ -60,6 +62,63 @@ check_match <- function(dt, label) {
             paste(bad, collapse = "; "))
   }
 }
+
+# ============================================================
+# FIGURE 1 — PM2.5 change by conflict phase (manuscript Figure 1)
+# ============================================================
+
+monthly <- readRDS(file.path(panel_dir, "monthly_district_panel.rds"))
+
+pm_phase <- copy(monthly)[!is.na(pm25)]
+pm_phase[, conflict_phase := NA_character_]
+for (i in seq_len(nrow(phase_defs))) {
+  pm_phase[month_date >= phase_defs$phase_start[i] &
+           month_date <= phase_defs$phase_end[i],
+           conflict_phase := phase_defs$conflict_phase[i]]
+}
+pm_phase <- pm_phase[!is.na(conflict_phase)]
+
+phase_means <- pm_phase[, .(mean_pm25 = mean(pm25, na.rm = TRUE)),
+                        by = .(district, conflict_phase)]
+pre <- phase_means[conflict_phase == "Pre-conflict",
+                   .(district, pre_pm25 = mean_pm25)]
+phase_chg <- merge(phase_means[conflict_phase != "Pre-conflict"],
+                   pre, by = "district", all.x = TRUE)
+phase_chg[, change_vs_pre := mean_pm25 - pre_pm25]
+phase_chg[, conflict_phase := factor(conflict_phase,
+            levels = phase_defs$conflict_phase[-1])]
+phase_chg[, zone_norm := norm_name(district)]
+
+fig1_sf <- rbindlist(lapply(levels(phase_chg$conflict_phase), function(ph) {
+  d <- as.data.table(district_sf)
+  d[, conflict_phase := ph]
+  d <- merge(d, phase_chg[conflict_phase == ph, .(zone_norm, change_vs_pre)],
+             by = "zone_norm", all.x = TRUE)
+  d
+}), use.names = TRUE)
+fig1_sf[, conflict_phase := factor(conflict_phase,
+          levels = phase_defs$conflict_phase[-1])]
+fig1_sf <- st_as_sf(fig1_sf)
+
+p_fig1 <- ggplot(fig1_sf) +
+  geom_sf(aes(fill = change_vs_pre), color = "white", linewidth = 0.05) +
+  facet_wrap(~ conflict_phase, ncol = 2) +
+  scale_fill_gradient2(
+    low = "#2b8cbe", mid = "white", high = "#d95f0e", midpoint = 0,
+    na.value = "grey92",
+    name = expression(Delta*PM[2.5]~"vs pre-conflict ("*mu*g/m^3*")")
+  ) +
+  labs(
+    title = "District-level change in PM2.5 relative to pre-conflict, by conflict phase",
+    subtitle = "Change in mean PM2.5 during each phase relative to the district's pre-conflict mean (2000 - February 2011)."
+  ) +
+  map_theme
+
+save_plot(p_fig1, "Figure_1_pm25_change_by_conflict_phase", width = 11, height = 8.5)
+
+# Companion CSV so mapped values can be checked against the text
+fwrite(dcast(phase_chg, district ~ conflict_phase, value.var = "change_vs_pre"),
+       file.path(fig_dir, "Figure_1_phase_change_values.csv"))
 
 # ============================================================
 # FIGURE S6 — acute events: event-month anomalies
@@ -176,6 +235,6 @@ p_loc <- ggplot() +
   ) +
   map_theme
 
-save_plot(p_loc, "Figure_1_event_locations_final12", width = 10, height = 9)
+save_plot(p_loc, "map_event_locations_final12", width = 10, height = 9)
 
 message("Maps written to ", fig_dir)

@@ -31,7 +31,10 @@ analysis/     Final analysis (start here if you already have the joined panels)
   02_main_figures.R                  Paper Figures 2 and 3
   03_si_figures.R                    Figures S1-S4 (grid layout) and S5
   04_tables.R                        Tables 1, S1, S2 (CSV + Word)
-  05_maps.R                          Figures S6, S7 and the event-locations map
+  05_maps.R                          Figure 1 (conflict-phase change maps),
+                                     Figures S6, S7, and the event-locations map
+  figure4_typology.R                 Figure 4 typology + district-month classifier
+                                     operationalizing it
   run_all.R                          Runs the full analysis stage
 ```
 
@@ -61,6 +64,12 @@ source("run_all.R")
 ```
 
 Outputs are written to `<SYRIA_DATA_ROOT>/Syria/joined_admin_panels/analysis_rerun/`.
+
+Note on fire metrics: fire detections and FRP are summed across MODIS Terra,
+Aqua, and VIIRS as a multi-sensor detection index (overlapping detections from
+different sensors are counted separately, and VIIRS availability begins in
+2012). Set `FIRE_SENSORS <- "modis"` in `analysis/00_config.R` for a
+MODIS-only sensitivity run with consistent sensor availability from 2002.
 
 ## Data sources
 
