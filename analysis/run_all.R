@@ -22,5 +22,6 @@ source("02_main_figures.R")
 source("03_si_figures.R")
 source("04_tables.R")
 source("05_maps.R")
+source("06_district_area_stats.R")
 
 message("\nAll done. Outputs in: ", out_dir)

@@ -35,6 +35,8 @@ analysis/     Final analysis (start here if you already have the joined panels)
                                      Figures S6, S7, and the event-locations map
   figure4_typology.R                 Figure 4 typology + district-month classifier
                                      operationalizing it
+  06_district_area_stats.R           District area statistics quoted in
+                                     Section 2.3 / SI 2.2
   run_all.R                          Runs the full analysis stage
 ```
 
