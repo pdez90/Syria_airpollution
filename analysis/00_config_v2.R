@@ -45,7 +45,7 @@ events <- data.table(
     "Fire", "Fire", "Transportation",                         # acute
     "Transportation",                                          # long
     "Oil / energy", "Oil / energy", "Oil / energy", "Oil / energy",
-    "Household energy", "Household energy",
+    "Essential service disruptions", "Essential service disruptions",
     "Industrial activity", "Industrial activity"
   ),
   analysis_type = c("acute", "acute", "acute", rep("long", 9)),
@@ -82,14 +82,14 @@ events <- data.table(
     "2019-05-25", "2012-11-16", "2014-02-12",
     "2014-01-31",
     "2024-12-31", "2024-12-31", "2019-08-31", "2012-03-31",
-    "2012-06-30", "2017-10-20",
+    "2012-10-31", "2017-10-20",
     "2024-12-31", "2015-01-31"
   )),
   # Acute events: which DAILY metric captures the process
   acute_metric = c("Fire PM2.5", "Fire PM2.5", "Daily NO2", rep(NA_character_, 9))
 )
 events[, event_id := str_replace_all(tolower(event_name), "[^a-z0-9]+", "_")]
-pathway_levels <- c("Fire", "Transportation", "Oil / energy", "Household energy", "Industrial activity")
+pathway_levels <- c("Fire", "Transportation", "Oil / energy", "Essential service disruptions", "Industrial activity")
 events[, event_type := factor(event_type, levels = pathway_levels)]
 # Analysis span for long processes (identical for all) and acute (+/- buffer)
 events[analysis_type == "long",  `:=`(analysis_start = war_start, analysis_end = war_end)]
@@ -106,9 +106,9 @@ phase_defs <- data.table(
 
 FIRE_SENSORS <- "all"
 pathway_panels <- c("Transportation" = "A", "Oil / energy" = "B",
-                    "Household energy" = "C", "Industrial activity" = "D")
+                    "Essential service disruptions" = "C", "Industrial activity" = "D")
 event_cols <- c("Fire" = "#D55E00", "Transportation" = "#0072B2", "Oil / energy" = "#CC79A7",
-                "Household energy" = "#009E73", "Industrial activity" = "#E69F00")
+                "Essential service disruptions" = "#009E73", "Industrial activity" = "#E69F00")
 pollutant_cols <- c("PM2.5 anomaly" = "black", "Daily NO2" = "#0072B2", "Daily O3" = "#56B4E9",
                     "Fire PM2.5" = "#D55E00", "FRP" = "#E69F00", "Fire count" = "#CC79A7",
                     "Sentinel NO2" = "#009E73", "Sentinel CO" = "#999999",

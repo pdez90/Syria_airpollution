@@ -14,7 +14,7 @@ acute_daily   <- readRDS(file.path(panel_dir, "acute_daily_panel.rds"))
 acute_monthly <- readRDS(file.path(panel_dir, "acute_monthly_panel.rds"))
 
 si_numbers <- c("Transportation" = "S1", "Oil / energy" = "S2",
-                "Household energy" = "S3", "Industrial activity" = "S4")
+                "Essential service disruptions" = "S3", "Industrial activity" = "S4")
 pollutant_order <- c("Daily NO2", "Daily O3", "Fire PM2.5", "FRP", "Fire count",
                      "Sentinel NO2", "Sentinel CO", "Sentinel SO2", "Sentinel HCHO")
 support_vars <- intersect(pollutant_order, names(long_panel))
