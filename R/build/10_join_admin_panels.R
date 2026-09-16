@@ -135,6 +135,10 @@ safe_fread <- function(path) {
     warning("Missing file: ", path)
     return(data.table())
   }
+  if (file.size(path) == 0) {
+    warning("Empty file: ", path)
+    return(data.table())
+  }
   fread(path)
 }
 
@@ -185,7 +189,13 @@ ozone_annual_all <- safe_fread(file.path(out_dir, "syria_all_admin_ozone_annual_
 
 pm_monthly_all <- standardize_keys(pm_monthly_all)
 pm_annual_all  <- standardize_keys(pm_annual_all)
-no2_annual_all <- standardize_keys(no2_annual_all)
+# Annual 1-km NO2 GeoTIFF product is optional (absent after the 2026-09 data recovery)
+if (is.null(no2_annual_all) || nrow(no2_annual_all) == 0) {
+  no2_annual_all <- data.table(admin_level = character(), zone_uid = character(),
+                               year = integer(), no2 = numeric())
+} else {
+  no2_annual_all <- standardize_keys(no2_annual_all)
+}
 
 no2_daily_all <- standardize_keys(no2_daily_all)
 no2_monthly_all <- standardize_keys(no2_monthly_all)
@@ -203,7 +213,7 @@ pm_monthly_all[, `:=`(
 )]
 
 pm_annual_all[, year := as.integer(year)]
-no2_annual_all[, year := as.integer(year)]
+if (nrow(no2_annual_all) > 0) no2_annual_all[, year := as.integer(year)]
 
 if (nrow(no2_daily_all) > 0) {
   no2_daily_all[, date := as.Date(date)]

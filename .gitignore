@@ -29,3 +29,4 @@ analysis_rerun/
 .Rproj.user/
 *.Rproj
 .DS_Store
+rebuild_logs/

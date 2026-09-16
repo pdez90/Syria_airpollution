@@ -41,7 +41,11 @@ no2_dir <- file.path(DATA_ROOT, "/GlobalNO2daily2007_2022")
 admin_levels <- c("province", "district", "subdistrict")
 years_to_run <- 2007:2022
 
-selected_no2_orientation <- "none"
+# 2026-09-15 fix: the HSTCM-NO2 files store latitude ascending (-79.875 -> 79.875), so a
+# matrix built in file order has its first row at the SOUTH. terra::rast() treats row 1 as the
+# top (north), which mirrored Syria onto ~35 S. Flip vertically so row order runs north -> south.
+# (Independently verified against area means computed in Python from the same NetCDFs.)
+selected_no2_orientation <- "flip_vertical"
 
 out_daily_csv   <- file.path(out_dir, "syria_all_admin_no2_daily_2007_2022.csv")
 out_monthly_csv <- file.path(out_dir, "syria_all_admin_no2_monthly_2007_2022.csv")

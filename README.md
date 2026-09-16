@@ -81,6 +81,20 @@ Raw data are not distributed in this repository. Sources: ACAG surface PM2.5
 Sentinel-5P TROPOMI, MODIS/VIIRS active fire (MOD14A1, MYD14A1, VNP14A1),
 and Syrian admin boundary shapefiles (admin 1-3).
 
+## Rebuilding from raw data (2026-09)
+
+`rebuild_from_recovered_data.sh` runs the full build + analysis chain non-interactively
+(installs missing packages, logs to `rebuild_logs/`); `rebuild_step09_onward.sh` and
+`rebuild_step10_onward.sh` resume from the NO2 extraction or the join. Gridded inputs may
+be pre-clipped to a Syria window (lat 31–38.5 N, lon 34.5–43.5 E) provided variable names,
+dimension order and lat/lon ordering are preserved — the extraction scripts read
+coordinates explicitly and are unaffected.
+
+**Orientation note (fixed 2026-09-15):** HSTCM-NO2 NetCDFs store latitude ascending
+(south → north). `09_extract_daily_no2.R` now uses `selected_no2_orientation <- "flip_vertical"`;
+the earlier `"none"` setting mirrored the grid north–south. The ozone files store latitude
+descending and are read correctly with `"none"`.
+
 ## Notes
 
 - `<DATA_ROOT>` in code comments refers to the `SYRIA_DATA_ROOT` environment
