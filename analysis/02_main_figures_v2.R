@@ -12,13 +12,14 @@ if (!exists("war_start")) source("00_config_v2.R")
 
 acute_daily <- readRDS(file.path(panel_dir, "acute_daily_panel.rds"))
 long_panel  <- readRDS(file.path(panel_dir, "long_panel.rds"))
+acute_daily[, event_label := by_id(with_id(event_name, event_label), event_name)]   # C1-C12 labels
+long_panel[,  event_label := by_id(with_id(event_name, event_label), event_name)]
 
 # ---------------- Figure 3: acute events (daily) ----------------
 metric_lab <- c("Fire PM2.5" = "Fire-attributable PM2.5 (µg/m³)",
                 "Daily NO2"  = "Tropospheric NO2 column (10^15 molec/cm²)")
 acute_daily[, ylab := metric_lab[metric]]
-acute_daily[, panel := factor(paste0(event_label, "\n[", ylab, "]"),
-                              levels = unique(paste0(event_label, "\n[", ylab, "]")))]
+acute_daily[, panel := by_id(paste0(event_label, "\n[", ylab, "]"), event_name)]
 shade_a <- unique(acute_daily[, .(panel, xmin = event_start - 0.5, xmax = event_end + 0.5)])
 means_a <- acute_daily[, .(m = mean(value, na.rm = TRUE), x0 = min(date) - 0.5, x1 = max(date) + 0.5),
                        by = .(panel, period)]
@@ -35,7 +36,7 @@ fig3 <- ggplot(acute_daily, aes(date, value)) +
   facet_wrap(~ panel, scales = "free", ncol = 3) +
   labs(x = NULL, y = "Daily value") +
   theme_pub(9) + theme(axis.text.x = element_text(angle = 45, hjust = 1))
-save_plot(fig3, "Figure3_acute_events_daily", width = 12, height = 4.2)
+save_plot(fig3, "Figure4_acute_events_daily", width = 12, height = 4.2)
 
 # ---------------- Figure 4: long-term processes ----------------
 setorder(long_panel, event_id, month_date)
@@ -63,6 +64,6 @@ panel_plots <- lapply(names(pathway_panels), function(pt) {
 hts <- sapply(names(pathway_panels), function(pt)
   max(1, ceiling(uniqueN(long_panel[as.character(event_type) == pt, event_id]) / 2)))
 fig4 <- wrap_plots(panel_plots, ncol = 1, heights = hts)
-save_plot(fig4, "Figure4_long_processes_anomalies", width = 12, height = 15)
+save_plot(fig4, "Figure5_long_processes_anomalies", width = 12, height = 15)
 
 message("v2 main figures written to ", fig_dir)

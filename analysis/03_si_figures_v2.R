@@ -12,6 +12,9 @@ if (!exists("war_start")) source("00_config_v2.R")
 long_panel    <- readRDS(file.path(panel_dir, "long_panel.rds"))
 acute_daily   <- readRDS(file.path(panel_dir, "acute_daily_panel.rds"))
 acute_monthly <- readRDS(file.path(panel_dir, "acute_monthly_panel.rds"))
+long_panel[,    event_label := by_id(with_id(event_name, event_label), event_name)]   # C1-C12 labels
+acute_daily[,   event_label := by_id(with_id(event_name, event_label), event_name)]
+acute_monthly[, event_label := by_id(with_id(event_name, event_label), event_name)]
 
 si_numbers <- c("Transportation" = "S1", "Oil / energy" = "S2",
                 "Essential service disruptions" = "S3", "Industrial activity" = "S4")
@@ -28,7 +31,7 @@ long_support[, n_nonmiss := .N, by = .(event_id, pollutant)]
 long_support <- long_support[n_nonmiss >= 4]
 long_support[, value_z := z_within(value), by = .(event_id, pollutant)]
 long_support <- long_support[!is.na(value_z)]
-long_support[, case_label := str_wrap(event_name, 18)]
+long_support[, case_label := by_id(str_wrap(with_id(event_name), 18), event_name)]
 long_support[, pollutant := factor(as.character(pollutant), levels = pollutant_order)]
 saveRDS(long_support, file.path(panel_dir, "long_support_z.rds"))
 

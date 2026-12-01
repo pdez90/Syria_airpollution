@@ -9,7 +9,7 @@
 #      as % change from the week before.
 # Inputs : <tab_dir>/Table_S3a_long_processes_prewar_baseline.csv
 #          <tab_dir>/Table_S3b_acute_events_daily.csv            (04_tables_v2.R)
-# Output : <fig_dir>/Figure_key_results.png/.pdf
+# Output : <fig_dir>/Figure6_key_results.png/.pdf
 # ============================================================
 if (!exists("war_start")) source("00_config_v2.R")
 
@@ -64,4 +64,4 @@ pB <- ggplot(bl, aes(period, pct, fill = pathway)) +
        x = NULL, y = "% change from the 7 days before") +
   theme_pub(8.5)
 
-save_plot(pA / pB + plot_layout(heights = c(1.5, 1)), "Figure_key_results", width = 11, height = 8)
+save_plot(pA / pB + plot_layout(heights = c(1.5, 1)), "Figure6_key_results", width = 11, height = 8)

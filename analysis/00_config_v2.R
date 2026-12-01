@@ -89,6 +89,15 @@ events <- data.table(
   acute_metric = c("Fire PM2.5", "Fire PM2.5", "Daily NO2", rep(NA_character_, 9))
 )
 events[, event_id := str_replace_all(tolower(event_name), "[^a-z0-9]+", "_")]
+# Case-study identifiers C1-C12 (row order above), used in all figure labels
+case_ids <- setNames(paste0("C", seq_len(nrow(events))), events$event_name)
+events[, case_id := case_ids[event_name]]
+with_id <- function(name, label = name) paste0(case_ids[as.character(name)], "  ", label)
+# factor of labels ordered C1, C2, ..., C12 (so facets do not sort C10 before C2)
+by_id <- function(label, name) {
+  k <- as.integer(sub("C", "", case_ids[as.character(name)]))
+  factor(label, levels = unique(label[order(k)]))
+}
 pathway_levels <- c("Fire", "Transportation", "Oil / energy", "Essential service disruptions", "Industrial activity")
 events[, event_type := factor(event_type, levels = pathway_levels)]
 # Analysis span for long processes (identical for all) and acute (+/- buffer)

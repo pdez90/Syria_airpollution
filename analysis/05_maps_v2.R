@@ -116,11 +116,11 @@ p_fig1 <- ggplot(fig1_sf) +
   ) +
   map_theme
 
-save_plot(p_fig1, "Figure2_pm25_change_by_conflict_phase", width = 11, height = 8.5)
+save_plot(p_fig1, "Figure3_pm25_change_by_conflict_phase", width = 11, height = 8.5)
 
 # Companion CSV so mapped values can be checked against the text
 fwrite(dcast(phase_chg, district ~ conflict_phase, value.var = "change_vs_pre"),
-       file.path(fig_dir, "Figure2_phase_change_values.csv"))
+       file.path(fig_dir, "Figure3_phase_change_values.csv"))
 
 # ============================================================
 # FIGURE S6 — acute events: event-month anomalies
@@ -129,17 +129,19 @@ fwrite(dcast(phase_chg, district ~ conflict_phase, value.var = "change_vs_pre"),
 acute_vals <- acute_monthly[months_from_event == 0, .(
   anomaly = mean(pm25_anomaly, na.rm = TRUE)
 ), by = .(event_name, district, event_type, focal_month)]
-acute_vals[, facet_label := paste0(event_name, "\n",
+acute_vals[, facet_label := paste0(with_id(event_name), "\n",
                                    format(focal_month, "%Y-%m"))]
+acute_vals[, facet_label := by_id(facet_label, event_name)]
 check_match(acute_vals, "acute_map")
 
 s6_sf <- rbindlist(lapply(seq_len(nrow(acute_vals)), function(i) {
   ev <- acute_vals[i]
   d <- as.data.table(district_sf)
-  d[, facet_label := ev$facet_label]
+  d[, facet_label := as.character(ev$facet_label)]
   d[, fill_val := fifelse(zone_norm == norm_name(ev$district), ev$anomaly, NA_real_)]
   d
 }), use.names = TRUE)
+s6_sf[, facet_label := factor(facet_label, levels = levels(acute_vals$facet_label))]
 s6_sf <- st_as_sf(s6_sf)
 
 p_s6 <- ggplot(s6_sf) +
@@ -162,18 +164,20 @@ long_vals <- long_panel[in_event == TRUE, .(
   anomaly = mean(pm25_anomaly, na.rm = TRUE),
   win_start = min(month_date), win_end = max(month_date)
 ), by = .(event_name, district, event_type)]
-long_vals[, facet_label := paste0(str_wrap(event_name, 28), "\n",
+long_vals[, facet_label := paste0(str_wrap(with_id(event_name), 28), "\n",
                                   format(win_start, "%Y-%m"), " to ",
                                   format(win_end, "%Y-%m"))]
+long_vals[, facet_label := by_id(facet_label, event_name)]
 check_match(long_vals, "long_map")
 
 s7_sf <- rbindlist(lapply(seq_len(nrow(long_vals)), function(i) {
   ev <- long_vals[i]
   d <- as.data.table(district_sf)
-  d[, facet_label := ev$facet_label]
+  d[, facet_label := as.character(ev$facet_label)]
   d[, fill_val := fifelse(zone_norm == norm_name(ev$district), ev$anomaly, NA_real_)]
   d
 }), use.names = TRUE)
+s7_sf[, facet_label := factor(facet_label, levels = levels(long_vals$facet_label))]
 s7_sf <- st_as_sf(s7_sf)
 
 p_s7 <- ggplot(s7_sf) +
@@ -260,7 +264,7 @@ p_loc <- ggplot() +
   scale_color_manual(values = event_cols, name = NULL) +
   geom_label_repel(
     data = ev_coords,
-    aes(X, Y, label = str_wrap(event_name, 22)),
+    aes(X, Y, label = str_wrap(with_id(event_name), 22)),
     color = "black", fill = scales::alpha("white", 0.85),
     label.size = 0.15, label.padding = 0.18,
     size = 2.8, lineheight = 0.95, show.legend = FALSE,
@@ -289,6 +293,6 @@ p_loc <- ggplot() +
     panel.grid.major = element_line(color = "grey88", linewidth = 0.2)
   )
 
-save_plot(p_loc, "Figure1_map_event_locations", width = 10, height = 9)
+save_plot(p_loc, "Figure2_map_event_locations", width = 10, height = 9)
 
 message("Maps written to ", fig_dir)

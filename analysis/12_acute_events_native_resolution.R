@@ -2,7 +2,7 @@
 # 12_acute_events_native_resolution.R — acute events with less spatial
 # averaging (Reviewer 2: "link more directly to the satellite imagery").
 #
-# Figure 3 uses district-wide, area-weighted daily means. Here each acute
+# Figure 4 uses district-wide, area-weighted daily means. Here each acute
 # event is re-examined around the event location itself:
 #   (a) daily 0.25-degree products (HSTCM NO2; GFED- and QFED-based fire PM2.5,
 #       reported separately): the native grid cell containing the event
@@ -189,13 +189,13 @@ shade <- unique(acute_ev[, .(event_name, xmin = event_start - 0.5, xmax = event_
 dn <- melt(daily_native, id.vars = c("event_name", "product", "date"),
            measure.vars = c("native_cell", "cells_3x3", "district_mean"), variable.name = "unit")
 dn[, unit := factor(unit, levels = c("native_cell", "cells_3x3", "district_mean"),
-                    labels = c("Native 0.25° cell at event", "3 × 3 cells around event", "District mean (Figure 3)"))]
+                    labels = c("Native 0.25° cell at event", "3 × 3 cells around event", "District mean (Figure 4)"))]
 dn <- dn[(event_name == "Homs civilian evacuations") == (product == "HSTCM NO2")]
 pa <- ggplot(dn, aes(date, value, colour = unit, linetype = product)) +
   geom_rect(data = shade, aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf), inherit.aes = FALSE, fill = "grey85") +
   geom_line(linewidth = 0.5) + geom_point(size = 0.8) +
   scale_colour_manual(values = c("#D55E00", "#E69F00", "grey30")) +
-  facet_wrap(~ event_name, scales = "free", ncol = 3) +
+  facet_wrap(~ factor(event_name, levels = names(case_ids)), scales = "free", ncol = 3, labeller = as_labeller(function(x) with_id(x))) +
   scale_x_date(date_labels = "%d %b") +
   labs(title = "A  Daily 0.25° products: event cell vs district mean", x = NULL,
        y = "Fire PM2.5 (µg/m³) or NO2 (10^15 molec/cm²)", colour = NULL, linetype = NULL) +
@@ -205,8 +205,8 @@ pc <- ggplot(buffer_pm, aes(months_from_event, anomaly, colour = unit)) +
   geom_hline(yintercept = 0, linetype = "dotted") + geom_vline(xintercept = 0, linetype = "dashed", linewidth = 0.3) +
   geom_line() + geom_point(size = 1) +
   scale_colour_manual(values = c("5 km" = "#D55E00", "10 km" = "#E69F00", "25 km" = "#56B4E9", "District" = "grey30")) +
-  facet_wrap(~ event_name, ncol = 3) + scale_x_continuous(breaks = -3:3) +
-  labs(title = "C  Monthly PM2.5 (0.01°) around the event vs district, anomaly from pre-war mean",
+  facet_wrap(~ factor(event_name, levels = names(case_ids)), ncol = 3, labeller = as_labeller(function(x) with_id(x))) + scale_x_continuous(breaks = -3:3) +
+  labs(title = paste0(if (is.null(firms_daily)) "B" else "C", "  Monthly PM2.5 (0.01°) around the event vs district, anomaly from pre-war mean"),
        x = "Months from event month", y = "PM2.5 anomaly (µg/m³)", colour = NULL) +
   theme_pub(8, show_legend = TRUE)
 plots <- list(pa)
@@ -214,7 +214,7 @@ if (!is.null(firms_daily)) {
   fb <- merge(firms_daily, acute_ev[, .(event_id, event_name)], by = "event_id")
   pb <- ggplot(fb[buffer_km == 10], aes(date, detections, fill = sensor)) +
     geom_rect(data = shade, aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf), inherit.aes = FALSE, fill = "grey85") +
-    geom_col(position = "dodge", width = 0.8) + facet_wrap(~ event_name, scales = "free_x", ncol = 3) +
+    geom_col(position = "dodge", width = 0.8) + facet_wrap(~ factor(event_name, levels = names(case_ids)), scales = "free_x", ncol = 3, labeller = as_labeller(function(x) with_id(x))) +
     scale_fill_manual(values = c("VIIRS 375 m" = "#D55E00", "MODIS 1 km" = "#E69F00")) +
     scale_x_date(date_labels = "%d %b") +
     labs(title = "B  FIRMS active-fire detections within 10 km of the event location", x = NULL, y = "Detections per day", fill = NULL) +
