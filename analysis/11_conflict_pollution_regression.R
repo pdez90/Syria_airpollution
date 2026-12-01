@@ -10,8 +10,8 @@
 #   g  = year-month fixed effects (national shocks: regional dust and meteorology,
 #        product changes such as the 2020 step in fire-attributable PM2.5)
 #   The lead X[t+1] is a placebo: pollution should not respond to next month's events.
-#   SEs clustered by district (62 clusters); Driscoll-Kraay SEs as a robustness check
-#   when fixest is installed. Outcomes are standardised (SD units over the estimation
+#   SEs clustered by district (62 clusters); two-way (district and year-month)
+#   clustered SEs as a robustness check when fixest is installed (column se_2way). Outcomes are standardised (SD units over the estimation
 #   sample) so coefficients are comparable; PM2.5 is also reported in ug/m3.
 #   Benjamini-Hochberg q-values across all outcome x coefficient tests in each spec.
 #
@@ -76,23 +76,25 @@ fit_fe <- function(y, rhs, data) {
   if (have_fixest) {
     m <- fixest::feols(as.formula(paste(y, "~", paste(rhs, collapse = " + "), "| dm + ym")),
                        data = data, cluster = ~district, warn = FALSE, notes = FALSE)
-    dk <- tryCatch(sqrt(diag(vcov(m, vcov = "DK", panel.id = ~district + tm))),
+    # robustness: two-way clustering by district and year-month (allows correlation
+    # across districts within the same month, e.g. shared dust or smoke episodes)
+    dk <- tryCatch(summary(m, cluster = ~ district + ym)$se,
                    error = function(e) rep(NA_real_, length(coef(m))))
-    list(b = coef(m), V = vcov(m), n = nobs(m), se_dk = dk, df = uniqueN(data$district) - 1)
+    list(b = coef(m), V = vcov(m), n = nobs(m), se_2way = dk, df = uniqueN(data$district) - 1)
   } else {
     m <- estimatr::lm_robust(fml, data = data, fixed_effects = ~ dm + ym, clusters = district, se_type = "stata")
-    list(b = coef(m), V = vcov(m), n = m$nobs, se_dk = rep(NA_real_, length(coef(m))), df = m$nclusters - 1)
+    list(b = coef(m), V = vcov(m), n = m$nobs, se_2way = rep(NA_real_, length(coef(m))), df = m$nclusters - 1)
   }
 }
 tidy_fit <- function(f, terms_out, combos) {
   b <- f$b; V <- f$V
   out <- rbindlist(lapply(names(terms_out), function(tn) {
     k <- terms_out[[tn]]; if (!k %in% names(b)) return(NULL)
-    data.table(term = tn, est = b[[k]], se = sqrt(V[k, k]), se_dk = f$se_dk[match(k, names(b))])
+    data.table(term = tn, est = b[[k]], se = sqrt(V[k, k]), se_2way = f$se_2way[match(k, names(b))])
   }))
   for (cn in names(combos)) {                     # cumulative effect over lags 0-2
     k <- combos[[cn]]; k <- k[k %in% names(b)]; w <- rep(1, length(k))
-    out <- rbind(out, data.table(term = cn, est = sum(b[k]), se = sqrt(drop(t(w) %*% V[k, k] %*% w)), se_dk = NA_real_))
+    out <- rbind(out, data.table(term = cn, est = sum(b[k]), se = sqrt(drop(t(w) %*% V[k, k] %*% w)), se_2way = NA_real_))
   }
   out[, `:=`(t = est / se, p = 2 * pt(-abs(est / se), df = f$df), n = f$n)]
   out
@@ -136,7 +138,7 @@ res_pm <- run_spec("UCDP events (main), ug/m3", "ucdp_events", standardise = FAL
 res <- rbind(res, res_pm)
 res[, q_bh := p.adjust(p, method = "BH"), by = spec]
 res[, `:=`(ci_lo = est - 1.96 * se, ci_hi = est + 1.96 * se)]
-setcolorder(res, c("spec", "outcome", "term", "est", "se", "ci_lo", "ci_hi", "p", "q_bh", "se_dk", "n", "districts", "period", "units"))
+setcolorder(res, c("spec", "outcome", "term", "est", "se", "ci_lo", "ci_hi", "p", "q_bh", "se_2way", "n", "districts", "period", "units"))
 fwrite(res, file.path(tab_dir, "Table_S4_conflict_regression.csv"))
 
 # ---- Figure S9: coefficients by lag, main UCDP spec and ACLED check ----

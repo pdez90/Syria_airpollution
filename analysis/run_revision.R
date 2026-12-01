@@ -11,7 +11,8 @@ steps <- c("10_conflict_event_panel.R",          # UCDP / ACLED -> district-mont
            "13_resolution_figure.R",             # Figure S11
            "14_key_results_figure.R",            # key-results figure
            "15_product_table.R",                 # Table S6
-           "16_website_data.R")                  # docs/data/*.json for the website
+           "16_website_data.R",                  # docs/data/*.json for the website
+           "17_shiny_data.R")                    # shiny/data/ for the Shiny app
 for (s in steps) {
   message("\n==== ", s, " ====")
   ok <- tryCatch({ source(s, local = new.env()); TRUE },
