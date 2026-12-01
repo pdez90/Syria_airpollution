@@ -74,10 +74,21 @@ ev <- merge(ev, s3a[, .(event_name = `Case study`, event_anom, rest_anom, war_an
 ev <- merge(ev, s3b[, .(event_name = `Case study`, before = mean_Before, during = mean_Event, after = mean_After,
                         fires_before = fires_Before, fires_event = fires_Event, frp_event = frp_Event)], by = "event_name", all.x = TRUE)
 ev[, num := as.integer(sub("C", "", id))]; setorder(ev, num)
+# UCDP events in the case-study district during the event period vs the rest of the war
+if ("ucdp_events" %in% names(m)) {
+  u <- rbindlist(lapply(seq_len(nrow(ev)), function(i) {
+    x <- ev[i]; s <- floor_date(x$event_start, "month"); e <- floor_date(x$event_end, "month")
+    d <- m[district == x$district & month_date >= war_start & month_date <= war_end]
+    inn <- d$month_date >= s & d$month_date <= e
+    data.table(id = x$id, ucdp_event_pm = mean(d$ucdp_events[inn]), ucdp_rest_pm = if (any(!inn)) mean(d$ucdp_events[!inn]) else NA_real_,
+               ucdp_deaths_event = sum(d$ucdp_deaths[inn]))
+  }))
+  ev <- merge(ev, u, by = "id", all.x = TRUE); setorder(ev, num)
+} else ev[, `:=`(ucdp_event_pm = NA_real_, ucdp_rest_pm = NA_real_, ucdp_deaths_event = NA_real_)]
 saveRDS(ev[, .(id, name = event_name, pathway, type = analysis_type, district, start = event_start, end = event_end,
                analysis_start, analysis_end, metric = fifelse(is.na(acute_metric), "Monthly PM2.5 anomaly", acute_metric),
                description, lon, lat, event_anom, rest_anom, war_anom, pct_above, months, before, during, after,
-               fires_before, fires_event, frp_event)], file.path(dd, "cases.rds"))
+               fires_before, fires_event, frp_event, ucdp_event_pm, ucdp_rest_pm, ucdp_deaths_event)], file.path(dd, "cases.rds"))
 
 # ---- acute daily ----
 ad <- readRDS(file.path(panel_dir, "acute_daily_panel.rds"))

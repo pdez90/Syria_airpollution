@@ -87,9 +87,29 @@ css <- "
 "
 
 ui <- page_navbar(
+  id = "nav",
   title = "Air pollution in Syria's war, 2000\u20132024",
   theme = theme, fillable = FALSE,
   header = tags$head(tags$style(HTML(css))),
+  nav_panel("Start here",
+    layout_columns(col_widths = c(6, 6),
+      card(card_header("Two ways into the data"),
+        p("The paper looks at conflict and air pollution in two complementary ways. This app follows the same structure."),
+        h5("1. Twelve case studies (depth)"),
+        p("We start from conflict processes that historians and humanitarian reports document in detail \u2014 an incendiary attack, an evacuation, a siege, informal oil production, a factory closing \u2014 and ask whether each one leaves a trace in a particular satellite product, and which product. The case studies explain mechanisms, but twelve purposively chosen cases cannot show how general an effect is."),
+        h5("2. All recorded conflict events (breadth)"),
+        p("We take every violent event in the UCDP Georeferenced Event Dataset (74,825 events, March 2011\u2013December 2024), count them by district and month, and ask whether, across all 62 districts, months with more violence go with changes in each pollution measure. This tests how typical the case-study patterns are, but UCDP only records violence: oil production, power cuts, industrial collapse or a siege as a lasting condition are not UCDP events."),
+        h5("How they fit together"),
+        p("Across all districts, violence goes with more satellite fire detections in the same month and with slightly lower PM2.5, NO\u2082 and CO over the following two months \u2014 small effects that match the case studies: combustion from attacks is local and short-lived, while depopulation and lost economic activity dominate district averages. The table on the right shows the link directly: UCDP records far more violence during the violent case studies than in the rest of the war, and almost none during the economic and infrastructure ones, which is why those still need case studies."),
+        div(style = "display:flex; gap:10px; flex-wrap:wrap; margin-top:6px;",
+            actionButton("go_cases", "Explore the case studies", class = "btn-primary"),
+            actionButton("go_reg", "See the all-events analysis", class = "btn-outline-primary"),
+            actionButton("go_map", "Open the map", class = "btn-outline-secondary"))),
+      card(card_header("UCDP conflict events during each case study"),
+        p(class = "small-note", "Events per month in the case-study district during its documented event period, compared with the rest of the war (March 2011\u2013December 2024)."),
+        DTOutput("overview_table"))
+    )
+  ),
   nav_panel("Map explorer",
     layout_sidebar(
       sidebar = sidebar(width = 300,
@@ -134,7 +154,15 @@ ui <- page_navbar(
                            selected = c("Lead (t+1, placebo)", "Same month (t)", "Cumulative (t to t-2)")),
         p(class = "small-note", "District-month regressions of each satellite metric on log(1 + UCDP conflict events), with district \u00d7 calendar-month and year-month fixed effects, district-clustered 95% intervals. Filled points: q < 0.05 after Benjamini\u2013Hochberg correction. Outcomes in standard-deviation units.")),
       if (is.null(reg)) card(p("Run analysis/11_conflict_pollution_regression.R and 17_shiny_data.R to add these results."))
-      else tagList(card(full_screen = TRUE, card_header("Change in each metric per unit of log(1 + events)"), plotlyOutput("coef", height = "520px")),
+      else tagList(card(card_header("How this relates to the case studies"),
+                        p("This analysis uses every UCDP event in all 62 districts, so it does not depend on which case studies we chose. Read it alongside them:"),
+                        tags$ul(
+                          tags$li(strong("Active fires and fire radiative power rise in months with more violence."), " This is the systematic version of C1, where satellites recorded a one-day spike in fires during the Ma'arat al-Nu'man attack."),
+                          tags$li(strong("PM2.5, NO\u2082 and Sentinel-5P CO are slightly lower in the two months after violence."), " This matches the suppressive case studies \u2014 the Yarmouk siege (C4), ISIS control of Raqqa (C10) \u2014 where fighting coincided with reduced activity rather than more pollution."),
+                          tags$li(strong("All associations are small"), " (a few hundredths of a standard deviation), so the case-study patterns are real but not large on average."),
+                          tags$li(strong("Processes without fighting are not covered."), " Informal oil production in al-Malikiyah (C5), the Baniyas refinery (C7) and the Hassia sugar factory (C11) have little or no UCDP violence; only the case studies speak to them.")),
+                        p(class = "small-note", "The placebo lead (next month's events) is mostly not significant, but for fire radiative power it is when fatalities are used, suggesting part of the fire association reflects persistent fighting in the same districts.")),
+                   card(full_screen = TRUE, card_header("Change in each metric per unit of log(1 + events)"), plotlyOutput("coef", height = "520px")),
                    card(card_header("Estimates"), DTOutput("coef_table")))
     )
   ),
@@ -166,6 +194,22 @@ ui <- page_navbar(
 
 # ---------------- server ----------------
 server <- function(input, output, session) {
+
+  observeEvent(input$go_cases, nav_select("nav", "Case studies"))
+  observeEvent(input$go_reg, nav_select("nav", "Conflict events & pollution"))
+  observeEvent(input$go_map, nav_select("nav", "Map explorer"))
+  output$overview_table <- renderDT({
+    t <- cases[, .(ID = id, `Case study` = name, District = district,
+                   `Events/month, event period` = round(ucdp_event_pm, 1),
+                   `Events/month, rest of war` = ifelse(is.na(ucdp_rest_pm), "whole war", formatC(ucdp_rest_pm, format = "f", digits = 1)),
+                   `UCDP sees it?` = ifelse(ucdp_event_pm < 1, "No (non-violent process)",
+                                     ifelse(is.na(ucdp_rest_pm), "Whole war",
+                                     ifelse(ucdp_event_pm >= 1.5 * ucdp_rest_pm, "Yes, more violence", "Similar to rest of war"))))]
+    datatable(t, rownames = FALSE, selection = "single", options = list(dom = "t", pageLength = 12, ordering = FALSE))
+  })
+  observeEvent(input$overview_table_rows_selected, {
+    updateSelectInput(session, "case", selected = cases$id[input$overview_table_rows_selected]); nav_select("nav", "Case studies")
+  })
 
   cur_month <- reactive(months[input$t])
   output$month_label <- renderText(format(cur_month(), "%B %Y"))
@@ -283,14 +327,22 @@ server <- function(input, output, session) {
          else list("Event period vs pre-war" = paste(fmt_s(c$event_anom), "\u00b5g/m\u00b3"),
                    "Rest of war vs pre-war" = if (is.na(c$rest_anom)) "\u2014 (whole war)" else paste(fmt_s(c$rest_anom), "\u00b5g/m\u00b3"),
                    "Event months above pre-war" = paste0(c$pct_above, "%"))
-    stat_row(b)
+    if (!is.na(c$ucdp_event_pm)) b <- c(b, list(
+      "UCDP events / month, event period" = fmt(c$ucdp_event_pm, 1),
+      "UCDP events / month, rest of war" = if (is.na(c$ucdp_rest_pm)) "\u2014 (whole war)" else fmt(c$ucdp_rest_pm, 1)))
+    tagList(stat_row(b),
+            if (!is.na(c$ucdp_event_pm) && c$ucdp_event_pm < 1)
+              p(class = "small-note", "UCDP records almost no violence in this district during the event period: this process (economic or infrastructure change rather than fighting) is invisible to conflict-event data, which is why it is studied as a case study."))
   })
   output$case_plot <- renderPlotly({
     c <- sel_case(); d <- monthly[district == c$district & month_date >= as.Date("2011-03-01")]
     plot_ly(d, x = ~month_date) |>
       add_lines(y = ~pm25_anomaly, name = "Monthly PM2.5 anomaly", line = list(color = "#b45309", width = 1.1)) |>
       add_lines(y = roll12(d$pm25_anomaly), name = "12-month centred mean", line = list(color = "#1f2328", width = 2)) |>
-      layout(shapes = list(list(type = "rect", xref = "x", yref = "paper", y0 = 0, y1 = 1, x0 = c$start - 15, x1 = c$end + 15,
+      add_bars(y = if ("ucdp_events" %in% names(d)) d$ucdp_events else NA, name = "UCDP events (right axis)", yaxis = "y2",
+               marker = list(color = "rgba(90,90,90,.22)")) |>
+      layout(yaxis2 = list(overlaying = "y", side = "right", showgrid = FALSE, rangemode = "tozero", title = ""), bargap = 0,
+             shapes = list(list(type = "rect", xref = "x", yref = "paper", y0 = 0, y1 = 1, x0 = c$start - 15, x1 = c$end + 15,
                                 fillcolor = adjustcolor(PATHWAY_COLS[[c$pathway]], 0.2), line = list(width = 0)),
                            list(type = "line", xref = "paper", x0 = 0, x1 = 1, y0 = 0, y1 = 0, line = list(dash = "dot", color = "grey"))),
              yaxis = list(title = "PM2.5 vs pre-war mean (\u00b5g/m\u00b3)"), xaxis = list(title = ""), hovermode = "x unified",
