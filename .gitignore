@@ -35,3 +35,8 @@ firms/
 *GEDEvent*.csv
 *acled*.csv
 *ged*-csv.zip
+
+# Website data (small, public)
+!docs/data/
+!docs/data/*.json
+!docs/data/*.geojson
