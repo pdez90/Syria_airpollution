@@ -101,3 +101,31 @@ descending and are read correctly with `"none"`.
   variable.
 - The exploratory/QA plotting chunks from the original working notebook are not
   included; `analysis/` contains the final versions used in the paper.
+
+## Revision analyses (ERL, December 2026)
+
+Scripts added in response to the reviewers; run after `run_all_v2.R` with
+`source("run_revision.R")` from `analysis/`. Extra downloads (UCDP GED, optional
+ACLED and NASA FIRMS) are described in [DATA_DOWNLOAD.md](DATA_DOWNLOAD.md).
+
+```
+analysis/10_conflict_event_panel.R            UCDP GED / ACLED events -> district-month panel (point-in-polygon)
+analysis/11_conflict_pollution_regression.R   District-month two-way FE regressions, lead + lags 0-2,
+                                              district-clustered SEs, BH q-values (Table S4, Figure S9)
+analysis/12_acute_events_native_resolution.R  Acute events at the event location: native 0.25-deg cell,
+                                              FIRMS points within 5/10/25 km, 0.01-deg PM2.5 buffers (Table S5, Figure S10)
+analysis/13_resolution_figure.R               Product grids vs district boundaries (Figure S11)
+analysis/14_key_results_figure.R              Visual summary of the key numbers
+analysis/15_product_table.R                   Product / sensor / resolution / cloud-aerosol table (Table S6)
+analysis/16_website_data.R                    JSON for the website in docs/
+analysis/run_revision.R                       Runs 10-16
+```
+
+## Website
+
+`docs/` is a static site (MapLibre GL + Chart.js, vendored in `docs/vendor/`) served
+by GitHub Pages at <https://pdez90.github.io/Syria_airpollution/>. It shows district
+maps by month or conflict phase (with play/animation and a 3D view), district time
+series, and the twelve case studies (C1-C12). Regenerate its data with
+`analysis/16_website_data.R`. To preview locally: `cd docs && python3 -m http.server`
+and open <http://localhost:8000>.

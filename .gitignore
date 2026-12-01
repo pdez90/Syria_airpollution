@@ -30,3 +30,8 @@ analysis_rerun/
 *.Rproj
 .DS_Store
 rebuild_logs/
+conflict_data/
+firms/
+*GEDEvent*.csv
+*acled*.csv
+*ged*-csv.zip
