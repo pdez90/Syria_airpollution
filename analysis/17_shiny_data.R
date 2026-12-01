@@ -51,18 +51,18 @@ case_ids <- c("Ma'arat al-Nu'man incendiary attack" = "C1", "Darayya incendiary 
   "Essential services disrupted, Ma'arat al-Nu'man" = "C9", "ISIS occupation of Raqqa" = "C10",
   "Sugar production, Homs" = "C11", "Shaykh Najjar Industrial City operations" = "C12")
 desc <- c(
-  C1 = "Government forces used incendiary weapons in Khan Shaykhun sub-district on 24-25 May 2019, setting fires across the area.",
-  C2 = "Residential fires spread across Darayya on 16 November 2012 after the Syrian army used incendiary weapons in the district.",
-  C3 = "A brief truce in February 2014 allowed about 1,400 civilians to be evacuated from besieged Old Homs.",
-  C4 = "Yarmouk Camp in Damascus was besieged from July 2013 to January 2014, cutting off food, medical care and movement for about 18,000 people.",
-  C5 = "Al-Malikiyah hosts the Rumeilan oil fields and al-Sweidiya refinery; production continued informally and at reduced levels throughout the war.",
-  C6 = "Artisanal refineries spread around Deir-ez-Zor from 2013; ISIS took the oil fields in 2014 and the coalition struck oil infrastructure in 2016-2017.",
-  C7 = "The Baniyas refinery and power station kept operating at reduced capacity; an explosion hit the refinery in June 2019.",
-  C8 = "Rebels damaged the main pipeline to the Homs refinery in December 2011 and again in March 2012; the refinery barely operated afterwards.",
-  C9 = "Ma'arat al-Nu'man lost reliable electricity in 2011-2012, and the city relied on generators after the October 2012 battle.",
-  C10 = "Rebels took Raqqa in March 2013 and ISIS in January 2014, making it its capital until October 2017; electricity and services were limited.",
-  C11 = "The Hassia sugar factory ran at 25% capacity in 2013 and reportedly stopped production in 2019 for lack of raw materials.",
-  C12 = "Shaykh Najjar Industrial City outside Aleppo was fought over from 2011 and largely destroyed, leaving minimal operation.")
+  C1 = "On 24\u201325 May 2019, government forces used incendiary weapons in Khan Shaykhun sub-district, setting fires across the area.",
+  C2 = "On 16 November 2012, the Syrian army used incendiary weapons in Darayya, and fires spread through residential areas.",
+  C3 = "A brief truce in February 2014 let about 1,400 civilians leave the besieged Old City of Homs.",
+  C4 = "From July 2013 to January 2014, about 18,000 people in Yarmouk Camp, Damascus, were cut off from food, medical care and the outside world.",
+  C5 = "Al-Malikiyah is home to the Rumeilan oil fields and the al-Sweidiya refinery. Production fell during the war but carried on, much of it informally.",
+  C6 = "Makeshift refineries spread around Deir-ez-Zor from 2013. ISIS took the oil fields in 2014, and the US-led coalition bombed oil infrastructure in 2016\u20132017.",
+  C7 = "The Baniyas refinery and power station kept running at reduced capacity throughout the war. In June 2019, an explosion hit the refinery.",
+  C8 = "Rebels damaged the main pipeline to the Homs refinery in December 2011 and again in March 2012. After that, the refinery barely operated.",
+  C9 = "Ma'arat al-Nu'man lost reliable electricity in 2011\u20132012. After the battle for the city in October 2012, people relied on generators.",
+  C10 = "Rebels took Raqqa in March 2013, and ISIS took it in January 2014, making it their capital until October 2017. Electricity and basic services were scarce.",
+  C11 = "By 2013, the Hassia sugar factory was running at a quarter of its capacity. In 2019, it reportedly stopped altogether for lack of raw materials.",
+  C12 = "Shaykh Najjar Industrial City, just outside Aleppo, was fought over from 2011 onwards and largely destroyed.")
 s3a <- fread(file.path(tab_dir, "Table_S3a_long_processes_prewar_baseline.csv"), encoding = "UTF-8")
 s3b <- fread(file.path(tab_dir, "Table_S3b_acute_events_daily.csv"), encoding = "UTF-8")
 ev <- copy(events)
