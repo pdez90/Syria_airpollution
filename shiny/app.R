@@ -29,7 +29,7 @@ districts <- sort(unique(monthly$district))
 setkey(monthly, district, month_date)
 
 VARS <- setNames(
-  c("pm25_anomaly", "pm25", "no2", "fire_pm25", "fire_count", "frp", "o3", "s5p_no2", "s5p_co", "ucdp_events", "ucdp_deaths"),
+  c("pm25_anomaly", "pm25", "no2", "fire_pm25", "fire_count", "frp", "o3", "s5p_no2", "s5p_co", "s5p_so2", "s5p_hcho", "ucdp_events", "ucdp_deaths"),
   c("PM2.5 compared with pre-war (\u00b5g/m\u00b3)",
     "PM2.5 (\u00b5g/m\u00b3)",
     "Nitrogen dioxide, NO\u2082 (10\u00b9\u2075 molecules/cm\u00b2)",
@@ -39,11 +39,27 @@ VARS <- setNames(
     "Ozone, O\u2083 (\u00b5g/m\u00b3)",
     "Nitrogen dioxide, Sentinel-5P (mol/m\u00b2)",
     "Carbon monoxide, Sentinel-5P (mol/m\u00b2)",
+    "Sulfur dioxide, Sentinel-5P (mol/m\u00b2)",
+    "Formaldehyde, Sentinel-5P (mol/m\u00b2)",
     "Conflict events (UCDP)",
     "Conflict deaths (UCDP)"))
 VARS <- VARS[VARS %in% names(monthly)]
 var_label <- setNames(names(VARS), VARS)
 DIVERGING <- c("pm25_anomaly")
+# pollutants that can be shown on the case-study chart, and the ones suited to each pathway
+CASE_VARS <- VARS[!VARS %in% c("ucdp_events", "ucdp_deaths")]
+SHORT_LAB <- c(pm25_anomaly = "PM2.5 vs pre-war", pm25 = "PM2.5", no2 = "NO\u2082", fire_pm25 = "Smoke PM2.5",
+               fire_count = "Fires detected", frp = "Fire intensity (FRP)", o3 = "Ozone", s5p_no2 = "NO\u2082 (Sentinel-5P)",
+               s5p_co = "CO (Sentinel-5P)", s5p_so2 = "SO\u2082 (Sentinel-5P)", s5p_hcho = "HCHO (Sentinel-5P)")
+VAR_COLS <- c(pm25_anomaly = "#111827", pm25 = "#92400e", no2 = "#0072B2", fire_pm25 = "#D55E00", fire_count = "#CC79A7",
+              frp = "#E69F00", o3 = "#56B4E9", s5p_no2 = "#009E73", s5p_co = "#6b7280", s5p_so2 = "#A6761D", s5p_hcho = "#7570B3")
+SUGGESTED <- list("Fire" = c("fire_count", "frp", "fire_pm25", "s5p_co"),
+                  "Transportation" = c("no2", "s5p_no2", "pm25_anomaly"),
+                  "Oil / energy" = c("frp", "s5p_so2", "no2", "pm25_anomaly"),
+                  "Essential service disruptions" = c("no2", "s5p_no2", "pm25_anomaly"),
+                  "Industrial activity" = c("pm25_anomaly", "no2", "s5p_co"))
+ACUTE_VARS <- c("Smoke from fires, PM2.5 (\u00b5g/m\u00b3)" = "fire_pm25", "Nitrogen dioxide, NO\u2082 (10\u00b9\u2075 molecules/cm\u00b2)" = "no2",
+                "Fire intensity, FRP (MW)" = "frp")
 PHASES <- setNames(c("early", "frag", "recon", "post2020"),
   c("Early conflict (Mar 2011\u20132013)", "Fragmentation / ISIS expansion (2014\u20132016)", "Reconsolidation / late conflict (2017\u20132019)", "Post-2020 conflict period (2020\u20132024)"))
 PATHWAY_COLS <- c("Fire" = "#D55E00", "Transportation" = "#0072B2", "Oil / energy" = "#CC79A7",
@@ -88,6 +104,7 @@ value_range <- function(v) {
   if (diff(q) == 0) q[2] <- q[1] + 1
   q
 }
+floor_month <- function(d) as.Date(format(d, "%Y-%m-01"))
 roll12 <- function(x) {
   n <- length(x); out <- rep(NA_real_, n)
   for (k in seq_len(n)) { w <- x[max(1, k - 6):min(n, k + 5)]; if (sum(!is.na(w)) >= 9) out[k] <- mean(w, na.rm = TRUE) }
@@ -236,7 +253,12 @@ ui <- page_navbar(
         checkboxGroupInput("case_path", "Pathway", choices = PATHWAYS, selected = PATHWAYS),
         selectInput("case", "Case study", choices = setNames(cases$id, paste(cases$id, cases$name, sep = " \u00b7 ")), selected = "C1"),
         uiOutput("case_meta")),
-      card(card_header(textOutput("case_title")), uiOutput("case_boxes"), plotlyOutput("case_plot", height = "360px"),
+      card(card_header(textOutput("case_title")), uiOutput("case_boxes"),
+           layout_columns(col_widths = c(8, 4),
+             selectizeInput("case_vars", "Pollutants to show", choices = CASE_VARS, selected = "pm25_anomaly", multiple = TRUE,
+                            options = list(plugins = list("remove_button"), maxItems = 5)),
+             div(style = "padding-top:1.9rem", actionLink("case_suggest", "Show the measures suited to this kind of case"))),
+           plotlyOutput("case_plot", height = "380px"), uiOutput("case_plot_note"),
            uiOutput("acute_wrap")),
       card(card_header(textOutput("case_table_title")), p(class = "small-note", "Click a row to open it. Use the filters on the left to narrow the list."), DTOutput("case_table"))
     )
@@ -529,26 +551,70 @@ server <- function(input, output, session) {
             if (!is.na(c$ucdp_event_pm) && c$ucdp_event_pm < 1)
               p(class = "small-note", strong("Almost no fighting was recorded here during this period."), " This was an economic or infrastructure change rather than violence, so it doesn't show up in conflict data. Only the case study captures it."))
   })
+  observeEvent(input$case_suggest, updateSelectizeInput(session, "case_vars", selected = intersect(SUGGESTED[[sel_case()$pathway]], CASE_VARS)))
+  case_vars <- reactive({ v <- input$case_vars; if (length(v) == 0) "pm25_anomaly" else v })
   output$case_plot <- renderPlotly({
-    c <- sel_case(); d <- monthly[district == c$district & month_date >= as.Date("2011-03-01")]
-    plot_ly(d, x = ~month_date) |>
-      add_lines(y = ~pm25_anomaly, name = "PM2.5 compared with pre-war", line = list(color = "#b45309", width = 1.1)) |>
-      add_lines(y = roll12(d$pm25_anomaly), name = "12-month average", line = list(color = "#1f2328", width = 2)) |>
+    c <- sel_case(); v <- case_vars()
+    d <- monthly[district == c$district & month_date >= as.Date("2011-03-01")]
+    v <- v[sapply(v, function(k) sum(!is.na(d[[k]])) >= 4)]
+    validate(need(length(v) > 0, "None of the selected pollutants has data for this district."))
+    shade <- list(list(type = "rect", xref = "x", yref = "paper", y0 = 0, y1 = 1, x0 = c$start - 15, x1 = c$end + 15,
+                       fillcolor = adjustcolor(PATHWAY_COLS[[c$pathway]], 0.2), line = list(width = 0)),
+                  list(type = "line", xref = "paper", x0 = 0, x1 = 1, y0 = 0, y1 = 0, line = list(dash = "dot", color = "grey")))
+    p <- plot_ly(d, x = ~month_date)
+    if (length(v) == 1) {
+      y <- d[[v]]
+      p <- p |> add_lines(y = y, name = SHORT_LAB[[v]], line = list(color = if (v == "pm25_anomaly") "#b45309" else VAR_COLS[[v]], width = 1.1)) |>
+        add_lines(y = roll12(y), name = "12-month average", line = list(color = "#1f2328", width = 2))
+      ytitle <- var_label[[v]]
+      ttl <- paste0(SHORT_LAB[[v]], " in ", c$district, " during the war. The shaded band is the case-study period.")
+      if (v != "pm25_anomaly") shade <- shade[1]
+    } else {
+      for (k in v) {
+        x <- d[[k]]; z <- (x - mean(x, na.rm = TRUE)) / sd(x, na.rm = TRUE)
+        p <- p |> add_lines(y = z, name = SHORT_LAB[[k]], line = list(color = VAR_COLS[[k]], width = 1.3),
+                            text = formatC(x, format = "g", digits = 3), hovertemplate = paste0(SHORT_LAB[[k]], ": %{y:.1f} SD (value %{text})<extra></extra>"))
+      }
+      ytitle <- "SD from wartime average"
+      ttl <- paste0("Several pollutants in ", c$district, ", each compared with its own wartime average. The shaded band is the case-study period.")
+    }
+    p |>
       add_bars(y = if ("ucdp_events" %in% names(d)) d$ucdp_events else NA, name = "Conflict events (right axis)", yaxis = "y2",
-               marker = list(color = "rgba(90,90,90,.22)")) |>
+               marker = list(color = "rgba(90,90,90,.22)"), hoverinfo = "y") |>
       layout(yaxis2 = list(overlaying = "y", side = "right", showgrid = FALSE, rangemode = "tozero", title = ""), bargap = 0,
-             shapes = list(list(type = "rect", xref = "x", yref = "paper", y0 = 0, y1 = 1, x0 = c$start - 15, x1 = c$end + 15,
-                                fillcolor = adjustcolor(PATHWAY_COLS[[c$pathway]], 0.2), line = list(width = 0)),
-                           list(type = "line", xref = "paper", x0 = 0, x1 = 1, y0 = 0, y1 = 0, line = list(dash = "dot", color = "grey"))),
-             yaxis = list(title = "PM2.5 compared with pre-war (\u00b5g/m\u00b3)"), xaxis = list(title = ""), hovermode = "x unified",
+             shapes = shade, yaxis = list(title = ytitle), xaxis = list(title = ""), hovermode = "x unified", margin = list(r = 50),
              legend = list(orientation = "h", y = -0.15), paper_bgcolor = "rgba(0,0,0,0)", plot_bgcolor = "rgba(0,0,0,0)",
-             title = list(text = paste0("PM2.5 in ", c$district, " during the war. The shaded band is the case-study period."), font = list(size = 13))) |>
+             title = list(text = ttl, font = list(size = 13))) |>
       config(displaylogo = FALSE)
   })
-  output$acute_wrap <- renderUI(if (sel_case()$type == "acute") plotlyOutput("acute_plot", height = "320px"))
+  output$case_plot_note <- renderUI({
+    c <- sel_case(); v <- case_vars()
+    d <- monthly[district == c$district & month_date >= as.Date("2011-03-01")]
+    s0 <- floor_month(c$start); e0 <- floor_month(c$end)
+    cover <- lapply(v, function(k) {
+      m <- d$month_date[!is.na(d[[k]])]
+      if (length(m) == 0) return(paste0(SHORT_LAB[[k]], ": no data for this district."))
+      txt <- paste0(SHORT_LAB[[k]], ": ", format(min(m), "%b %Y"), " to ", format(max(m), "%b %Y"))
+      if (max(m) < s0 || min(m) > e0) txt <- paste0(txt, ", so it does not cover this case study")
+      else if (min(m) > s0 || max(m) < e0) txt <- paste0(txt, ", so it covers only part of this case study")
+      txt
+    })
+    how <- if (length(v) > 1) "With more than one pollutant, each line is shown as standard deviations (SD) from that pollutant's own average in this district during the war, so lines with different units can share one chart. A value of +2 means an unusually high month for that pollutant. Hover to see the actual value."
+           else if (v == "pm25_anomaly") "PM2.5 is shown as the difference from the same calendar month before the war (2000 to February 2011)."
+           else "Values are monthly averages for the district (monthly totals for fires and fire intensity)."
+    tagList(p(class = "small-note", how),
+            p(class = "small-note", strong("Data available: "), paste0(paste(unlist(cover), collapse = ". "), ".")),
+            p(class = "small-note", "Only PM2.5 goes back before the war. Peaks that appear in many districts in the same month (for example NO\u2082 in late 2011 or SO\u2082 in December 2023) are probably regional rather than local."))
+  })
+  output$acute_wrap <- renderUI(if (sel_case()$type == "acute") tagList(
+    selectInput("acute_var", "Daily measure", choices = ACUTE_VARS, width = "420px",
+                selected = if (sel_case()$metric == "Daily NO2") "no2" else "fire_pm25"),
+    plotlyOutput("acute_plot", height = "320px")))
   output$acute_plot <- renderPlotly({
     c <- sel_case(); a <- acute[id == c$id]; req(nrow(a) > 0)
-    ylab <- if (a$metric[1] == "Fire PM2.5") "Smoke from fires, PM2.5 (\u00b5g/m\u00b3)" else "Nitrogen dioxide (10\u00b9\u2075 molecules/cm\u00b2)"
+    av <- if (is.null(input$acute_var)) (if (a$metric[1] == "Fire PM2.5") "fire_pm25" else "no2") else input$acute_var
+    ylab <- names(ACUTE_VARS)[ACUTE_VARS == av]
+    a[, value := get(av)]
     plot_ly(a, x = ~date) |>
       add_bars(y = ~fire_count, name = "Fires detected (right axis)", yaxis = "y2", marker = list(color = "rgba(213,94,0,.25)")) |>
       add_trace(y = ~value, type = "scatter", mode = "lines+markers", name = ylab,
@@ -557,7 +623,7 @@ server <- function(input, output, session) {
                                 fillcolor = "rgba(120,120,120,.18)", line = list(width = 0))),
              yaxis = list(title = ylab), yaxis2 = list(overlaying = "y", side = "right", showgrid = FALSE, rangemode = "tozero", title = ""),
              xaxis = list(title = ""), legend = list(orientation = "h", y = -0.2), hovermode = "x unified",
-             title = list(text = "Day by day, from a week before to a week after. Grey marks the event.", font = list(size = 13)),
+             title = list(text = "Day by day, from a week before to a week after. Grey marks the event.", font = list(size = 13)), margin = list(r = 50),
              paper_bgcolor = "rgba(0,0,0,0)", plot_bgcolor = "rgba(0,0,0,0)") |>
       config(displaylogo = FALSE)
   })
