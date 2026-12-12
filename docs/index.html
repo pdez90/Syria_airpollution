@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air Pollution in Syria's War</title>
+<meta name="description" content="Interactive district-level air-pollution data for Syria, 2000–2024, and the twelve case studies in Danielak, deSouza & Koontz, Understanding Air Pollution in Conflict Landscapes.">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌫️</text></svg>">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <p class="eyebrow">Companion data explorer</p>
+    <h1>Air pollution in Syria's war, 2000–2024</h1>
+    <p class="lede">District-level satellite-derived air pollution for all 62 Syrian districts, with the twelve case studies (C1–C12) analysed in
+      <em>Understanding Air Pollution in Conflict Landscapes: Insights from the Syrian Civil War</em> (Danielak, deSouza &amp; Koontz).
+      Choose a measure, scrub or play through time, and click a district or case study.</p>
+    <nav class="toplinks">
+      <a href="#explorer">Explorer</a>
+      <a href="#cases">Case studies</a>
+      <a href="#about">About the data</a>
+      <a href="https://github.com/pdez90/Syria_airpollution">Code on GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="explorer" class="explorer">
+    <div class="map-col">
+      <div class="controls" role="group" aria-label="Map controls">
+        <label>Measure
+          <select id="varSelect"></select>
+        </label>
+        <div class="seg" role="radiogroup" aria-label="Time view">
+          <button type="button" class="seg-btn active" data-mode="month" aria-pressed="true">Month</button>
+          <button type="button" class="seg-btn" data-mode="phase" aria-pressed="false">Conflict phase</button>
+        </div>
+        <label class="phase-only" hidden>Phase
+          <select id="phaseSelect">
+            <option value="early">Early conflict (Mar 2011–2013)</option>
+            <option value="frag">Fragmentation / ISIS (2014–2016)</option>
+            <option value="recon">Reconsolidation (2017–2019)</option>
+            <option value="post2020">Post-2020 (2020–2024)</option>
+          </select>
+        </label>
+        <label class="toggle"><input type="checkbox" id="extrude"> 3D</label>
+      </div>
+      <div class="timebar month-only">
+        <button type="button" id="playBtn" class="play" aria-label="Play animation">▶</button>
+        <input type="range" id="monthSlider" min="0" max="0" value="0" aria-label="Month">
+        <output id="monthLabel" class="month-label">—</output>
+      </div>
+      <div id="map" class="map" aria-label="Map of Syrian districts"></div>
+      <div class="legend" id="legend"></div>
+      <p class="hint">Triangles: acute events (C1–C3). Circles: long-duration processes (C4–C12). Colour = hypothesised pathway.</p>
+    </div>
+
+    <aside class="detail-col">
+      <div id="detail" class="detail">
+        <h2 id="detailTitle">Select a district or case study</h2>
+        <p id="detailSub" class="muted">Click any district on the map or a case-study marker.</p>
+        <div id="detailStats" class="stats"></div>
+        <div class="chart-box"><canvas id="tsChart" aria-label="Time series for the selected district"></canvas></div>
+        <div class="chart-box acute" id="acuteBox" hidden><canvas id="acuteChart" aria-label="Daily series for the acute event"></canvas></div>
+        <p id="detailNote" class="note"></p>
+      </div>
+    </aside>
+  </section>
+
+  <section id="cases">
+    <h2>Twelve case studies</h2>
+    <p class="muted">Numbers match Table 1 and Table S1 in the paper. Event periods are shaded in the charts.</p>
+    <div id="caseGrid" class="case-grid"></div>
+  </section>
+
+  <section id="about" class="about">
+    <h2>About the data</h2>
+    <div class="about-grid">
+      <div>
+        <h3>Measures</h3>
+        <ul>
+          <li><strong>PM2.5</strong> — ACAG V5.GL.06 monthly surface PM2.5, 0.01°, area-weighted district means.</li>
+          <li><strong>PM2.5 anomaly</strong> — PM2.5 minus the district's pre-war (Feb 2000–Feb 2011) mean for the same calendar month.</li>
+          <li><strong>NO2</strong> — HSTCM-NO2 (Qin et al. 2024), daily tropospheric columns at 0.25°, 2007–2022, monthly means.</li>
+          <li><strong>Fire-attributable PM2.5</strong> — Hu et al. (2025), mean of GFED- and QFED-based estimates, 0.25°; drops sharply nationwide after 2019.</li>
+          <li><strong>Active fires and FRP</strong> — NASA FIRMS detections from MODIS (1 km) and VIIRS S-NPP (375 m, from January 2012), summed per month.</li>
+          <li><strong>Surface O3</strong> — Wang et al. (2025), MDA8, 0.1°, 2013–2022.</li>
+          <li><strong>Sentinel-5P</strong> — TROPOMI NO2 and CO columns from mid-2018.</li>
+          <li id="ucdpNote" hidden><strong>Conflict events</strong> — UCDP Georeferenced Event Dataset, events assigned to districts by coordinates.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Read with care</h3>
+        <ul>
+          <li>These are satellite-derived and modelled estimates; Syria has almost no ground monitoring to check them against.</li>
+          <li>21 of 62 districts are smaller than one 0.25° grid cell, so NO2 and fire-attributable PM2.5 there describe the wider area.</li>
+          <li>Dust, meteorology and regional pollution also move these numbers. Patterns show correspondence with conflict processes, not causal effects.</li>
+        </ul>
+        <h3>Download</h3>
+        <ul class="downloads">
+          <li><a href="data/monthly.json">monthly.json</a> — all district-month series</li>
+          <li><a href="data/cases.json">cases.json</a> — case-study definitions and key results</li>
+          <li><a href="data/acute_daily.json">acute_daily.json</a> — daily series for C1–C3</li>
+          <li><a href="data/districts.geojson">districts.geojson</a> — simplified OCHA admin-2 boundaries</li>
+        </ul>
+        <p class="muted small">Boundaries: OCHA COD-AB Syria (admin-2). Built with the R code in <a href="https://github.com/pdez90/Syria_airpollution">pdez90/Syria_airpollution</a> (analysis/16_website_data.R).</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="site-footer"><div class="wrap">Danielak, deSouza &amp; Koontz · Data explorer for a manuscript under review at <em>Environmental Research Letters</em>. Please cite the paper when using these data.</div></footer>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Copy this file to ~/.Renviron (or project .Renviron) and fill in.
+# NEVER commit your real .Renviron — it is ignored by .gitignore.
+
+# Your Google Earth Engine cloud project ID (e.g. ee-yourname)
+GEE_PROJECT=
+
+# Root folder that contains the Syria/ data directory
+# (defaults to ~/Downloads if unset)
+SYRIA_DATA_ROOT=
+
+# Your Google Drive root used by rgee exports
+# (defaults to ~/Google Drive/My Drive if unset)
+GDRIVE_ROOT=

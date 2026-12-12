@@ -1,0 +1,49 @@
+# Credentials & local config — never commit
+.Renviron
+.Renviron.local
+*.json
+!renv.lock
+
+# Data (large; not distributed via git — see README for sources)
+data/
+*.rds
+*.nc
+*.tif
+*.tiff
+*.shp
+*.shx
+*.dbf
+*.prj
+*.csv
+!analysis/*.csv
+!results/
+!results/*.csv
+
+# Outputs
+figures/
+tables/
+outputs/
+
+# R junk
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+.DS_Store
+conflict_data/
+firms/
+*GEDEvent*.csv
+*acled*.csv
+*ged*-csv.zip
+
+# Website data (small, public)
+!docs/data/
+!docs/data/*.json
+!docs/data/*.geojson
+
+# Shiny app data and manifest (small, public)
+!shiny/data/
+!shiny/data/*.rds
+!shiny/data/*.geojson
+!shiny/www/topojson/*.json
+!shiny/manifest.json
